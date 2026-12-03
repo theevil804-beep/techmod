@@ -1,4 +1,4 @@
-name: Build TechMod
+name: Build TechMod 1.12.2 Forge
 
 on:
   push:
@@ -26,18 +26,12 @@ jobs:
         with:
           gradle-version: '4.10.3'
 
-      - name: Build TechMod
+      - name: Build Minecraft 1.12.2 Forge Mod
         run: gradle build --no-daemon --stacktrace
 
-      - name: Search for JAR files
-        run: |
-          echo "Searching for generated JAR files..."
-          find . -type f -name "*.jar" \
-            -not -path "*/.gradle/*"
-
-      - name: Upload JAR
+      - name: Upload Mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: TechMod-JAR
-          path: '**/build/libs/*.jar'
+          name: TechMod-1.12.2-Forge
+          path: build/libs/*.jar
           if-no-files-found: error
