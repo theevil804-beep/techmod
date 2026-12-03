@@ -22,11 +22,10 @@ jobs:
           distribution: temurin
           java-version: '8'
 
-      - name: Set up Gradle 4.10.3
-        uses: gradle/actions/setup-gradle@v3
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '4.10.3'
-          cache-disabled: true
+          gradle-version: '7.6.1'
 
       - name: Extract source
         shell: bash
@@ -44,17 +43,17 @@ jobs:
       - name: Build mod
         run: gradle -p "$PROJECT_DIR" clean build --no-daemon --stacktrace
 
-      - name: Verify output
+      - name: Find JAR
         shell: bash
         run: |
-          JAR="$(find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -print -quit)"
+          JAR="$(find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' -print -quit)"
           if [ -z "$JAR" ]; then
             echo "::error::JAR bulunamadı."
             exit 1
           fi
           echo "JAR_PATH=$JAR" >> "$GITHUB_ENV"
 
-      - name: Upload mod JAR
+      - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: TechMod-1.12.2-JAR
