@@ -1,37 +1,55 @@
-name: Build TechMod 1.12.2 Forge
+name: Build TechMod
 
 on:
-  push:
-    branches: [main, master]
   workflow_dispatch:
+  push:
+    paths:
+      - 'techmod.zip'
+      - '.github/workflows/main.yml'
 
 jobs:
   build:
     runs-on: ubuntu-22.04
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Java 8
+      - name: Set up Java 8
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '8'
 
-      - name: Gradle 4.10.3
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '4.10.3'
+          gradle-version: '5.6.4'
 
-      - name: Extract ZIP
-        run: unzip -q techmod.zip -d source
+      - name: Extract mod
+        run: |
+          mkdir -p source
+          unzip -q techmod.zip -d source
+          BUILD_FILE=$(find source -name build.gradle -print -quit)
+          if [ -z "$BUILD_FILE" ]; then
+            echo "HATA: build.gradle bulunamadı."
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Build Forge 1.12.2
-        run: gradle -p source/techmod clean build --no-daemon --stacktrace
+      - name: Build JAR
+        run: |
+          gradle -p "$PROJECT_DIR" clean build --no-daemon --stacktrace
+
+      - name: Verify JAR
+        run: |
+          find "$PROJECT_DIR/build/libs" -maxdepth 1 -name '*.jar' -print
+          test -n "$(find "$PROJECT_DIR/build/libs" -maxdepth 1 -name '*.jar' -print -quit)"
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: TechMod-1.12.2-Forge
-          path: source/techmod/build/libs/*.jar
+          name: TechMod-JAR
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
