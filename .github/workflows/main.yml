@@ -10,6 +10,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -21,35 +22,41 @@ jobs:
           distribution: temurin
           java-version: '8'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle 4.10.3
+        uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '5.6.4'
+          gradle-version: '4.10.3'
+          cache-disabled: true
 
-      - name: Extract mod
+      - name: Extract source
+        shell: bash
         run: |
+          test -f techmod.zip
           mkdir -p source
           unzip -q techmod.zip -d source
-          BUILD_FILE=$(find source -name build.gradle -print -quit)
+          BUILD_FILE="$(find source -type f -name build.gradle -print -quit)"
           if [ -z "$BUILD_FILE" ]; then
-            echo "HATA: build.gradle bulunamadı."
+            echo "::error::ZIP içinde build.gradle bulunamadı."
             exit 1
           fi
-          PROJECT_DIR=$(dirname "$BUILD_FILE")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "PROJECT_DIR=$(dirname "$BUILD_FILE")" >> "$GITHUB_ENV"
 
-      - name: Build JAR
+      - name: Build mod
+        run: gradle -p "$PROJECT_DIR" clean build --no-daemon --stacktrace
+
+      - name: Verify output
+        shell: bash
         run: |
-          gradle -p "$PROJECT_DIR" clean build --no-daemon --stacktrace
+          JAR="$(find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -print -quit)"
+          if [ -z "$JAR" ]; then
+            echo "::error::JAR bulunamadı."
+            exit 1
+          fi
+          echo "JAR_PATH=$JAR" >> "$GITHUB_ENV"
 
-      - name: Verify JAR
-        run: |
-          find "$PROJECT_DIR/build/libs" -maxdepth 1 -name '*.jar' -print
-          test -n "$(find "$PROJECT_DIR/build/libs" -maxdepth 1 -name '*.jar' -print -quit)"
-
-      - name: Upload JAR
+      - name: Upload mod JAR
         uses: actions/upload-artifact@v4
         with:
-          name: TechMod-JAR
-          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
+          name: TechMod-1.12.2-JAR
+          path: ${{ env.JAR_PATH }}
           if-no-files-found: error
