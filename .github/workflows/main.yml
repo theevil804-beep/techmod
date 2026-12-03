@@ -7,13 +7,17 @@ on:
       - 'techmod.zip'
       - '.github/workflows/main.yml'
 
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build Minecraft 1.12.2 mod
     runs-on: ubuntu-22.04
-    timeout-minutes: 30
+    timeout-minutes: 45
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java 8
@@ -22,40 +26,47 @@ jobs:
           distribution: temurin
           java-version: '8'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 7.6.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '7.6.1'
 
-      - name: Extract source
+      - name: Extract source ZIP
         shell: bash
         run: |
+          set -euo pipefail
           test -f techmod.zip
+          unzip -tq techmod.zip
+          rm -rf source
           mkdir -p source
           unzip -q techmod.zip -d source
-          BUILD_FILE="$(find source -type f -name build.gradle -print -quit)"
-          if [ -z "$BUILD_FILE" ]; then
-            echo "::error::ZIP içinde build.gradle bulunamadı."
-            exit 1
-          fi
-          echo "PROJECT_DIR=$(dirname "$BUILD_FILE")" >> "$GITHUB_ENV"
+          BUILD_FILE="$(find source -type f -name build.gradle -not -path '*/build/*' -print -quit)"
+          test -n "$BUILD_FILE"
+          PROJECT_DIR="$(dirname "$BUILD_FILE")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Build mod
-        run: gradle -p "$PROJECT_DIR" clean build --no-daemon --stacktrace
-
-      - name: Find JAR
+      - name: Build and reobfuscate JAR
         shell: bash
         run: |
-          JAR="$(find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' ! -name '*-dev.jar' -print -quit)"
-          if [ -z "$JAR" ]; then
-            echo "::error::JAR bulunamadı."
-            exit 1
-          fi
-          echo "JAR_PATH=$JAR" >> "$GITHUB_ENV"
+          set -euo pipefail
+          gradle -p "$PROJECT_DIR" --no-daemon --refresh-dependencies --stacktrace clean build
 
-      - name: Upload JAR
+      - name: Verify the release JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          JAR="$(find "$PROJECT_DIR/build/libs" -maxdepth 1 -type f -name '*.jar' \
+            ! -name '*-sources.jar' ! -name '*-javadoc.jar' -print -quit)"
+          test -n "$JAR" || { echo '::error::No release JAR was created'; exit 1; }
+          unzip -tq "$JAR"
+          unzip -l "$JAR" | grep -q 'com/example/techmod/TechMod.class'
+          unzip -l "$JAR" | grep -q 'mcmod.info'
+          cp "$JAR" "$RUNNER_TEMP/TechMod-1.12.2.jar"
+
+      - name: Upload verified mod JAR
         uses: actions/upload-artifact@v4
         with:
           name: TechMod-1.12.2-JAR
-          path: ${{ env.JAR_PATH }}
+          path: ${{ runner.temp }}/TechMod-1.12.2.jar
           if-no-files-found: error
+          retention-days: 14
