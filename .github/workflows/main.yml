@@ -26,12 +26,43 @@ jobs:
         with:
           gradle-version: '4.10.3'
 
-      - name: Build Minecraft 1.12.2 Forge Mod
-        run: gradle build --no-daemon --stacktrace
+      - name: Find project folder
+        run: |
+          BUILD_FILE=$(find . -type f -name "build.gradle" \
+            -not -path "*/.gradle/*" \
+            -not -path "*/build/*" | head -n 1)
 
-      - name: Upload Mod JAR
+          if [ -z "$BUILD_FILE" ]; then
+            echo "ERROR: build.gradle not found!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          echo "Project found: $PROJECT_DIR"
+
+      - name: Build Forge 1.12.2 Mod
+        run: |
+          gradle -p "$PROJECT_DIR" clean build \
+            --no-daemon --stacktrace
+
+      - name: Verify JAR output
+        run: |
+          echo "Searching for mod JAR..."
+          find "$PROJECT_DIR" -type f \
+            -path "*/build/libs/*.jar" -print
+
+          if ! find "$PROJECT_DIR" -type f \
+            -path "*/build/libs/*.jar" | grep -q .; then
+            echo "ERROR: No mod JAR was generated!"
+            echo "Build directory contents:"
+            find "$PROJECT_DIR/build" -maxdepth 4 -type f
+            exit 1
+          fi
+
+      - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: TechMod-1.12.2-Forge
-          path: build/libs/*.jar
+          name: TechMod-Minecraft-1.12.2-Forge
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
