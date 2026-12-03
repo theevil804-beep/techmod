@@ -1,4 +1,3 @@
-
 name: Build TechMod
 
 on:
@@ -28,11 +27,11 @@ jobs:
           gradle-version: '4.10.3'
 
       - name: Build TechMod
-        run: gradle -p techmod build --no-daemon --stacktrace
+        run: gradle build --no-daemon --stacktrace
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: TechMod-JAR
-          path: techmod/build/libs/*.jar
+          path: build/libs/*.jar
           if-no-files-found: error
